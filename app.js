@@ -1,86 +1,73 @@
 (() => {
   'use strict';
 
-  const defaults = {
-    brandName: 'Auriya System',
-    eyebrow: 'ANDROID EXPERIENCE · BUILT WITH PURPOSE',
-    heroLineOne: 'Control your',
-    heroLineTwo: 'experience.',
-    heroDescription: 'A refined toolkit for a more responsive, focused, and personal Android experience. Made to keep every interaction feeling intentional.',
-    appName: 'Auriya Touch',
-    appVersion: '1.0.0',
-    appCaption: 'A focused toolkit for your Android device.',
-    aboutText: 'Auriya System is built around a simple idea: useful tools should feel clear, responsive, and easy to make your own.'
-  };
-  const publicConfig = window.AURIYA_CONFIG || {};
-  const activeConfig = { ...defaults, ...publicConfig };
+  const config = window.AURIYA_CONFIG || {};
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-  function safeExternalUrl(value) {
-    const raw = String(value || '').trim();
-    if (!raw) return '';
+  const safeExternalUrl = value => {
     try {
-      const parsed = new URL(raw, window.location.href);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
-      return parsed.href;
-    } catch (_) {
-      return '';
-    }
-  }
+      const url = new URL(String(value || '').trim());
+      return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+    } catch (_) { return ''; }
+  };
 
-  const downloadUrl = safeExternalUrl(publicConfig.downloadUrl);
-  const telegramUrl = safeExternalUrl(publicConfig.telegramUrl);
+  const setText = (selector, value) => {
+    if (typeof value !== 'string' || !value.trim()) return;
+    $$(selector).forEach(node => { node.textContent = value; });
+  };
 
-  function applyConfig() {
-    $$('[data-brand]').forEach(node => { node.textContent = activeConfig.brandName || defaults.brandName; });
-    $$('[data-eyebrow]').forEach(node => { node.textContent = activeConfig.eyebrow || defaults.eyebrow; });
-    $$('[data-hero-line-one]').forEach(node => { node.textContent = activeConfig.heroLineOne || defaults.heroLineOne; });
-    $$('[data-hero-line-two]').forEach(node => { node.textContent = activeConfig.heroLineTwo || defaults.heroLineTwo; });
-    $$('[data-hero-description]').forEach(node => { node.textContent = activeConfig.heroDescription || defaults.heroDescription; });
-    $$('[data-app-name]').forEach(node => { node.textContent = activeConfig.appName || defaults.appName; });
-    $$('[data-app-caption]').forEach(node => { node.textContent = activeConfig.appCaption || defaults.appCaption; });
-    $$('[data-app-version]').forEach(node => { node.textContent = `VERSION · ${activeConfig.appVersion || defaults.appVersion}`; });
-    $$('[data-about-text]').forEach(node => { node.textContent = activeConfig.aboutText || defaults.aboutText; });
-    document.title = `${activeConfig.brandName || defaults.brandName} — Control, Refined.`;
-    const downloadButton = $('#downloadButton');
+  // Public content is controlled only by config.js. No visitor settings or localStorage.
+  setText('[data-brand]', config.brandName);
+  setText('[data-eyebrow]', config.eyebrow);
+  setText('[data-hero-line-one]', config.heroLineOne);
+  setText('[data-hero-line-two]', config.heroLineTwo);
+  setText('[data-hero-description]', config.heroDescription);
+  setText('[data-app-name]', config.appName);
+  setText('[data-app-caption]', config.appCaption);
+  setText('[data-about-text]', config.aboutText);
+  if (config.appVersion) setText('[data-app-version]', `VERSION · ${config.appVersion}`);
+  document.title = `${config.brandName || 'Auriya System'} — Control, Refined.`;
+
+  // Application download CTA
+  const downloadButton = $('#downloadButton');
+  const downloadUrl = safeExternalUrl(config.downloadUrl);
+  if (downloadButton) {
     if (downloadUrl) {
       downloadButton.href = downloadUrl;
       downloadButton.target = '_blank';
       downloadButton.rel = 'noopener noreferrer';
       downloadButton.classList.remove('is-disabled');
-      downloadButton.setAttribute('aria-label', `Download ${activeConfig.appName || defaults.appName}`);
-      $('#downloadHint').textContent = 'The download link is ready. Check the file or store destination before installing.';
+      downloadButton.removeAttribute('aria-disabled');
+      if ($('#downloadHint')) $('#downloadHint').textContent = 'The download link is ready.';
     } else {
       downloadButton.href = '#download';
-      downloadButton.removeAttribute('target');
-      downloadButton.removeAttribute('rel');
       downloadButton.classList.add('is-disabled');
-      $('#downloadHint').textContent = 'Download link belum tersedia. Silakan cek kembali nanti.';
+      downloadButton.setAttribute('aria-disabled', 'true');
+      if ($('#downloadHint')) $('#downloadHint').textContent = 'Application download link is not available yet.';
+      downloadButton.addEventListener('click', event => event.preventDefault());
     }
-    const telegramButton = $('#telegramButton');
+  }
+
+  // Telegram CTA — reads telegramUrl directly from config.js.
+  const telegramButton = $('#telegramButton');
+  const telegramHint = $('#telegramHint');
+  const telegramUrl = safeExternalUrl(config.telegramUrl);
+  if (telegramButton) {
     if (telegramUrl) {
       telegramButton.href = telegramUrl;
       telegramButton.target = '_blank';
       telegramButton.rel = 'noopener noreferrer';
       telegramButton.removeAttribute('aria-disabled');
       telegramButton.classList.remove('is-disabled');
-      $('#telegramHint').textContent = 'Follow the official Auriya Telegram channel for updates.';
+      if (telegramHint) telegramHint.textContent = 'Join the official Auriya Telegram channel.';
     } else {
       telegramButton.href = '#telegram';
       telegramButton.setAttribute('aria-disabled', 'true');
       telegramButton.classList.add('is-disabled');
-      $('#telegramHint').textContent = 'Official Telegram link will be added here.';
+      if (telegramHint) telegramHint.textContent = 'Official Telegram link will be added here.';
+      telegramButton.addEventListener('click', event => event.preventDefault());
     }
-  }
-
-  let toastTimer;
-  function toast(message) {
-    const node = $('#toast');
-    node.textContent = message;
-    node.classList.add('show');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => node.classList.remove('show'), 2800);
   }
 
   const activationContent = {
@@ -107,68 +94,58 @@
   function setActivationMethod(method) {
     const selected = activationContent[method] ? method : 'wireless';
     $$('.activation-tab').forEach(button => {
-      const isActive = button.dataset.method === selected;
-      button.classList.toggle('active', isActive);
-      button.setAttribute('aria-selected', String(isActive));
+      const active = button.dataset.method === selected;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
     });
-    $('#stepsContent').innerHTML = activationContent[selected].map((step, index) => `
+    const steps = $('#stepsContent');
+    if (steps) steps.innerHTML = activationContent[selected].map((step, index) => `
       <article class="step"><span class="step-number">${String(index + 1).padStart(2, '0')}</span><div><h3>${step[0]}</h3><p>${step[1]}</p></div><span class="step-state">${step[2]}</span></article>
     `).join('');
   }
+  $$('.activation-tab').forEach(button => button.addEventListener('click', () => setActivationMethod(button.dataset.method)));
+  if ($('.activation-tab')) setActivationMethod($('.activation-tab.active')?.dataset.method || 'wireless');
 
-  function initInteractions() {
-    $$('.activation-tab').forEach(button => button.addEventListener('click', () => setActivationMethod(button.dataset.method)));
-    $$('.faq-question').forEach(button => button.addEventListener('click', () => {
-      const item = button.closest('.faq-item');
-      const expanded = button.getAttribute('aria-expanded') === 'true';
-      button.setAttribute('aria-expanded', String(!expanded));
-      item.classList.toggle('open', !expanded);
-    }));
-    $('#menuToggle').addEventListener('click', () => {
-      const nav = $('.desktop-nav');
-      const expanded = $('#menuToggle').getAttribute('aria-expanded') === 'true';
-      $('#menuToggle').setAttribute('aria-expanded', String(!expanded));
-      nav.classList.toggle('open', !expanded);
-    });
-    $$('.desktop-nav a').forEach(link => link.addEventListener('click', () => {
-      $('.desktop-nav').classList.remove('open');
-      $('#menuToggle').setAttribute('aria-expanded', 'false');
-    }));
-    $('#telegramButton').addEventListener('click', event => {
-      if (!telegramUrl) { event.preventDefault(); toast('Telegram link belum tersedia.'); }
-    });
-    $('#downloadButton').addEventListener('click', event => {
-      if (!downloadUrl) {
-        event.preventDefault();
-        toast('Link aplikasi belum tersedia.');
+  $$('.faq-question').forEach(button => button.addEventListener('click', () => {
+    const item = button.closest('.faq-item');
+    const expanded = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!expanded));
+    item?.classList.toggle('open', !expanded);
+  }));
+
+  const menuToggle = $('#menuToggle');
+  if (menuToggle) menuToggle.addEventListener('click', () => {
+    const nav = $('.desktop-nav');
+    const expanded = menuToggle.getAttribute('aria-expanded') === 'true';
+    menuToggle.setAttribute('aria-expanded', String(!expanded));
+    nav?.classList.toggle('open', !expanded);
+  });
+  $$('.desktop-nav a').forEach(link => link.addEventListener('click', () => {
+    $('.desktop-nav')?.classList.remove('open');
+    menuToggle?.setAttribute('aria-expanded', 'false');
+  }));
+
+  const year = $('#year');
+  if (year) year.textContent = new Date().getFullYear();
+
+  const updateScroll = () => {
+    const line = $('#scrollLine');
+    if (!line) return;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    line.style.width = `${max > 0 ? (window.scrollY / max) * 100 : 0}%`;
+  };
+  window.addEventListener('scroll', updateScroll, { passive: true });
+  updateScroll();
+
+  const revealNodes = $$('.reveal');
+  if (!('IntersectionObserver' in window)) revealNodes.forEach(node => node.classList.add('visible'));
+  else {
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
       }
-    });
-    $('#year').textContent = new Date().getFullYear();
-    window.addEventListener('scroll', () => {
-      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
-      $('#scrollLine').style.width = `${progress}%`;
-    }, { passive: true });
+    }), { threshold: 0.12, rootMargin: '0px 0px -35px 0px' });
+    revealNodes.forEach(node => observer.observe(node));
   }
-
-  function initReveal() {
-    const nodes = $$('.reveal');
-    if (!('IntersectionObserver' in window)) {
-      nodes.forEach(node => node.classList.add('visible'));
-      return;
-    }
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -35px 0px' });
-    nodes.forEach(node => observer.observe(node));
-  }
-
-  applyConfig();
-  initInteractions();
-  initReveal();
 })();

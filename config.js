@@ -11,7 +11,7 @@ window.AURIYA_CONFIG = {
   appVersion: "1.0.0",
   appCaption: "A focused toolkit for your Android device.",
   downloadUrl: "",
-  telegramUrl: "https://t.me//Qiusiz",
+  telegramUrl: "https://t.me/Qiusiz",
   supportUrl: "",
   aboutText: "Auriya System is built around a simple idea: useful tools should feel clear, responsive, and easy to make your own."
 };
